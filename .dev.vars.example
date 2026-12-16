@@ -5,3 +5,4 @@ FLARESOLVERR_TIMEOUT=60000
 # SOURCE_URL=https://www.miruro.tv   # optional: override streaming mirror (comma-separated)
 # HLS_REFERER=https://www.miruro.tv  # optional: Referer sent to HLS hosts (default: miruro.tv)
 # HLS_ORIGIN=https://you.workers.dev # optional: override proxy self-origin for /hls rewrites
+# PROXY_TOKEN_SECRET=<random-string>  # optional: seals /api/proxy/* tokens (AES-GCM). Set a random value in prod so tokens can't be forged.

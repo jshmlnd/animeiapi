@@ -48,11 +48,6 @@ module.exports = {
     checkperiod: 60,
   },
 
-  // No JS rendering needed — we talk to JSON APIs, not HTML.
-  renderJs: false,
-
-  fetchOpts: {},
-
   endpoints: [
     // ── Search & discovery (AniList) ─────────────────────────────────
     {
@@ -233,6 +228,15 @@ module.exports = {
         return helpers.pipe(base, sourcesPayload);
       },
       description: 'Streaming sources – GET /api/kiwi/20/sub/<slug>',
+    },
+    // ── Streaming sources (TryEmbed + anixx.cloud edges) ────────────
+    {
+      method: 'GET',
+      path: '/tryembed/:id/:episode/:audio?',
+      kind: 'tryembed',
+      cache: { ttl: 120 },
+      description:
+        'Stream sources from TryEmbed (anixx.cloud edges) – GET /tryembed/20/1/sub?server=tango (id = AniList ID)',
     },
   ],
 };

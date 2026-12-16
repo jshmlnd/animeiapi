@@ -4,11 +4,9 @@
   "main": "src/worker.js",
   "compatibility_date": "2025-01-01",
   "compatibility_flags": ["nodejs_compat"],
-  "kv_namespaces": [
-    {
-      "binding": "CACHE",
-      "id": "ab74550082d24e91a9bfe4ae9f061aa4"
-    }
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "animeiapi.jshmlnd.space/*", "zone_name": "jshmlnd.space" }
   ],
   "observability": {
     "enabled": true

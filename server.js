@@ -15,7 +15,7 @@ const express = require('express');
 const cors = require('cors');
 const NodeCache = require('node-cache');
 const config = require('./api.config');
-const { scrape, anilist, mirrorPipe, pipe, pipeFirstWorking, proxyHls, b64DecodeUrl } = require('./scraper');
+const { scrape, anilist, mirrorPipe, pipe, pipeFirstWorking, proxyHls, b64DecodeUrl, tryembedStreams } = require('./scraper');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -37,13 +37,11 @@ const cacheTtl = (config.cache && config.cache.ttl) || 300;
 const cache = cacheEnabled ? new NodeCache({ stdTTL: cacheTtl, checkperiod: 60, useClones: false }) : null;
 
 function stableStringify(value) {
-  if (value == null) return 'null';
-  if (typeof value !== 'object') return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
-  return `{${Object.keys(value)
+  if (!value || typeof value !== 'object') return JSON.stringify(value);
+  const inner = Object.keys(value)
     .sort()
-    .map((k) => `${JSON.stringify(k)}:${stableStringify(value[k])}`)
-    .join(',')}}`;
+    .map((k) => `${JSON.stringify(k)}:${stableStringify(value[k])}`);
+  return Array.isArray(value) ? `[${inner.join(',')}]` : `{${inner.join(',')}}`;
 }
 
 function cacheKeyFor(endpoint, url, req) {
@@ -54,19 +52,6 @@ function cacheKeyFor(endpoint, url, req) {
   } catch {
     return `${endpoint.method}:${endpoint.path}:${url}`;
   }
-}
-
-function isCacheEnabledFor(endpoint) {
-  if (!cacheEnabled || !cache) return false;
-  if (endpoint.cache === false) return false;
-  if (endpoint.cache === true) return true;
-  if (endpoint.cache && typeof endpoint.cache === 'object' && endpoint.cache.enabled === false) return false;
-  return true;
-}
-
-function getTtlFor(endpoint) {
-  if (endpoint.cache && typeof endpoint.cache === 'object' && endpoint.cache.ttl) return Number(endpoint.cache.ttl);
-  return undefined;
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────
@@ -142,7 +127,7 @@ function registerEndpoints() {
         return res.status(400).json({ success: false, error: e.message });
       }
 
-      const useCache = isCacheEnabledFor(ep);
+      const useCache = cacheEnabled && ep.cache !== false && !(ep.cache && ep.cache.enabled === false);
       const cacheKey = useCache ? cacheKeyFor(ep, targetUrl, req) : null;
 
       if (useCache) {
@@ -166,6 +151,12 @@ function registerEndpoints() {
           const { query, variables } = ep.buildQuery(opts);
           data = await anilist(query, variables);
           if (typeof ep.map === 'function') data = ep.map(data);
+        } else if (ep.kind === 'tryembed') {
+          data = await tryembedStreams(opts.id, opts.episode, opts.audio || 'sub', {
+            server: opts.server,
+            fresh: opts.fresh === '1' || opts.fresh === 'true',
+            origin: process.env.HLS_ORIGIN || `${req.protocol}://${req.get('host')}`,
+          });
         } else if (ep.kind === 'pipe') {
           const first = targetUrl.replace(/\/+$/, '');
           const bases = [first, ...sourceUrls().filter((u) => u !== first)];
@@ -189,9 +180,7 @@ function registerEndpoints() {
         }
 
         if (useCache) {
-          const ttl = getTtlFor(ep);
-          if (ttl) cache.set(cacheKey, data, ttl);
-          else cache.set(cacheKey, data);
+          cache.set(cacheKey, data, ep.cache && ep.cache.ttl ? Number(ep.cache.ttl) : undefined);
           res.set('X-Cache', 'MISS');
         }
 
@@ -253,13 +242,15 @@ app.delete('/cache', (_req, res) => {
 app.get('/hls/:encoded', async (req, res) => {
   try {
     const targetUrl = b64DecodeUrl(req.params.encoded);
-    const refererBase = process.env.HLS_REFERER || sourceUrls()[0] || 'https://www.miruro.tv';
+    // The anixx.cloud stream edges only serve with the tryembed referer.
+    const refererBase =
+      process.env.HLS_REFERER ||
+      (/anixx\.cloud|tryembed\.us\.cc/.test(targetUrl) ? 'https://tryembed.us.cc' : sourceUrls()[0] || 'https://www.miruro.tv');
     const selfUrl = process.env.HLS_ORIGIN || `${req.protocol}://${req.get('host')}`;
     const { body, contentType } = await proxyHls(targetUrl, { refererBase, selfUrl });
     res.set('Content-Type', contentType);
     res.set('Cache-Control', 'public, max-age=3600');
     res.set('Access-Control-Allow-Origin', '*');
-    if (Buffer.isBuffer(body)) return res.send(body);
     return res.send(body);
   } catch (err) {
     const status = err.status && err.status < 500 ? err.status : 502;

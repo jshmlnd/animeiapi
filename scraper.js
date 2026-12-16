@@ -20,6 +20,7 @@
  */
 const axios = require('axios');
 const zlib = require('zlib');
+const { tryembedStreams } = require('./tryembed');
 
 // ── HTTP client ───────────────────────────────────────────────────────
 const http = axios.create({
@@ -188,19 +189,6 @@ async function pipeFirstWorking(bases, payload, opts = {}) {
 //   'json'      → fetchJson(url)                       (direct JSON API)
 async function scrape(opts) {
   if (!opts?.url) throw new Error('scrape: opts.url required');
-
-  if (opts.kind === 'pipe') {
-    const base = opts.base || opts.url.replace(/\/+$/, '');
-    const payload = await opts.buildPayload(opts, opts.url);
-    return pipe(base, payload);
-  }
-
-  if (opts.kind === 'anilist') {
-    const { query, variables } = opts.buildQuery(opts);
-    return anilist(query, variables);
-  }
-
-  // default: plain JSON GET
   return fetchJson(opts.url, { headers: opts.headers });
 }
 
@@ -284,18 +272,12 @@ async function proxyHls(urlStr, { refererBase, selfUrl } = {}) {
 }
 
 module.exports = {
-  http,
-  fetchJson,
   anilist,
   mirrorPipe,
   pipe,
   pipeFirstWorking,
-  pipeViaFlareSolverr,
-  encodePipeRequest,
-  decodePipeResponse,
-  b64EncodeUrl,
-  b64DecodeUrl,
-  rewriteM3u8,
   proxyHls,
+  b64DecodeUrl,
   scrape,
+  tryembedStreams,
 };

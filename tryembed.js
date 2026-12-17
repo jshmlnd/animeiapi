@@ -261,9 +261,11 @@ async function readJson(res) {
 }
 
 // ── stream resolution ────────────────────────────────────────────────
-function normalizeProviders(payload, { host, origin }) {
+function normalizeProviders(payload, { host, origin, cat = 'sub' }) {
   const providers = [];
   for (const p of payload.providers || []) {
+    // Fizzy ignores audio=dub and serves the Japanese stream (segments identical to sub)
+    if (cat === 'dub' && p.id === 'fizzy') continue;
     const ext = p.type === 'mp4' ? 'mp4' : 'm3u8';
     const streams = [];
     for (const q of p.qualities || []) {
@@ -418,7 +420,7 @@ async function tryembedFinish(stateStr, pow, opts = {}) {
     throw Object.assign(new Error(`tryembed: stream_data HTTP ${res.status}${payload && payload.error ? ` (${payload.error})` : ''}`), { status: 502 });
   }
 
-  const providers = normalizeProviders(payload, { host, origin: opts.origin });
+  const providers = normalizeProviders(payload, { host, origin: opts.origin, cat });
 
   // Swap the short-lived /s/ token URLs for the final anixx edge URLs.
   for (const p of providers) {
@@ -451,5 +453,5 @@ module.exports = {
   tryembedStreams,
   tryembedChallenge,
   tryembedFinish,
-  _internals: { leadingZeroBits, solvePow, sha256Hex, parseEmbedPage, decryptPayload, b64url, parsePowProgram, evalPowExpr, HOST },
+  _internals: { normalizeProviders, leadingZeroBits, solvePow, sha256Hex, parseEmbedPage, decryptPayload, b64url, parsePowProgram, evalPowExpr, HOST },
 };

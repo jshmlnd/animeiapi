@@ -62,3 +62,11 @@ test('tryembedFinish rejects tampered state before any fetch', async () => {
   await assert.rejects(tryembedFinish(enc(ok), 'abc'), /invalid state or pow/);
   await assert.rejects(tryembedFinish(enc({ ...ok, id: 'x' }), 1), /numeric anime id/);
 });
+
+test('normalizeProviders drops Fizzy for dub (it serves the sub audio)', () => {
+  const q = { qualities: [{ name: 'Auto', token: 't' }] };
+  const payload = { providers: [{ id: 'fizzy', ...q }, { id: 'beta', ...q }] };
+  const ids = (cat) => _internals.normalizeProviders(payload, { host: 'https://h', cat }).map((p) => p.id);
+  assert.deepEqual(ids('sub'), ['fizzy', 'beta']);
+  assert.deepEqual(ids('dub'), ['beta']);
+});

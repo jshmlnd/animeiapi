@@ -50,7 +50,7 @@ intermittently with that 1102. The self-hosted Express server ignores
 {
   "success": true,
   "cached": false,
-  "source": "https://tryembed.us.cc",
+  "source": "https://tryembed.site",
   "count": 1,
   "data": [
     {
@@ -83,7 +83,7 @@ intermittently with that 1102. The self-hosted Express server ignores
 ### Error response
 
 ```json
-{ "success": false, "error": "Request failed", "details": "tryembed: stream_data HTTP 403 (…)", "source": "https://tryembed.us.cc" }
+{ "success": false, "error": "Request failed", "details": "tryembed: stream_data HTTP 403 (…)", "source": "https://tryembed.site" }
 ```
 
 HTTP status is 502 for upstream failures, 400 for bad parameters.
@@ -130,7 +130,7 @@ hls.loadSource(stream.proxyUrl);   // ← proxyUrl, NOT url
 A challenge is single-use and short-lived: on failure, call `getStream` again
 (with `fresh: true`) rather than resending the same `state`.
 
-`url` points at the anixx edge and only serves with `Referer: https://tryembed.us.cc`.
+`url` points at the anixx edge and only serves with `Referer: https://tryembed.us.cc` (the old domain).
 A browser will not send that, so it 403s. `proxyUrl` goes through the API, which
 adds the referer and rewrites every playlist/segment back through itself.
 

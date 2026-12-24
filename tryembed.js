@@ -1,5 +1,5 @@
 /**
- * TryEmbed provider – streams from tryembed.us.cc (playlist host) served by
+ * TryEmbed provider – streams from tryembed.site (playlist host) served by
  * the anixx.cloud stream edges (chilli / momo).
  * =====================================================================
  * Shared by both runtimes: server.js (Express, CommonJS) and
@@ -18,7 +18,7 @@
  *   4. GET  /api/stream_data?id&episode&audio&player=jw[&server][&fresh]
  *          with X-Embed-Nonce -> provider list with per-quality tokens.
  *   5. Playlist URL: {HOST}/s/{token}.m3u8 -> redirects to the anixx edges.
- *      The edges only serve with Referer/Origin https://tryembed.us.cc.
+ *      The edges want a different Referer/Origin than HOST, see originFor.
  *
  * API responses may be AES-CBC encrypted ({ _enc: 1, iv, data }) with
  * key = sha256 hex digest of the page's BOOTSTRAP_TICKET.
@@ -28,7 +28,18 @@
 // which trips the Workers CPU limit (error 1102, served without CORS headers)
 const { createHash } = require('node:crypto');
 
-const HOST = 'https://tryembed.us.cc';
+const HOST = 'https://tryembed.site';
+// The site moved to HOST on 2026-12-24 but the chilli edge still 403s that
+// origin ("Unauthorized Origin"); both edges accept the old one.
+const EDGE_ORIGIN = 'https://tryembed.us.cc';
+
+/** Origin/Referer a TryEmbed or anixx URL requires, or null for other hosts. */
+function originFor(url) {
+  const { hostname } = new URL(url);
+  if (/(^|\.)anixx\.cloud$/.test(hostname)) return EDGE_ORIGIN;
+  if (/(^|\.)tryembed\.site$/.test(hostname)) return HOST;
+  return null;
+}
 
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
@@ -299,9 +310,11 @@ function normalizeProviders(payload, { host, origin, cat = 'sub' }) {
 // The /s/<token> playlist URL redirects to the anixx edge. Resolve it while
 // we are still in the same request context as stream_data: the token is tied
 // to that context and 403s from elsewhere (e.g. a later HLS proxy request).
-async function resolveTokenUrl(url, headers, maxHops = 3) {
+async function resolveTokenUrl(url, maxHops = 3) {
   let current = url;
   for (let hop = 0; hop <= maxHops; hop++) {
+    const origin = originFor(current) || HOST;
+    const headers = { 'User-Agent': UA, Referer: `${origin}/`, Origin: origin };
     // best-effort: this hop has stalled ~20 s upstream; callers keep the /s/ URL on failure
     const res = await fetch(current, { headers, redirect: 'manual', signal: AbortSignal.timeout(4000) });
     const location = res.headers.get('location');
@@ -366,7 +379,7 @@ async function tryembedFinish(stateStr, pow, opts = {}) {
   } catch {
     host = null;
   }
-  if (!host || host.protocol !== 'https:' || !/(^|\.)tryembed\.us\.cc$/.test(host.hostname)) {
+  if (!host || host.protocol !== 'https:' || !/(^|\.)tryembed\.site$/.test(host.hostname)) {
     throw Object.assign(new Error('tryembed: invalid state host'), { status: 400 });
   }
   host = host.origin;
@@ -425,7 +438,7 @@ async function tryembedFinish(stateStr, pow, opts = {}) {
   // Swap the short-lived /s/ token URLs for the final anixx edge URLs.
   for (const p of providers) {
     for (const s of p.streams) {
-      const final = await resolveTokenUrl(s.url, { 'User-Agent': UA, Referer: `${HOST}/`, Origin: HOST }).catch(() => null);
+      const final = await resolveTokenUrl(s.url).catch(() => null);
       if (final && final !== s.url) {
         s.tokenUrl = s.url;
         s.url = final;
@@ -453,5 +466,6 @@ module.exports = {
   tryembedStreams,
   tryembedChallenge,
   tryembedFinish,
+  originFor,
   _internals: { normalizeProviders, leadingZeroBits, solvePow, sha256Hex, parseEmbedPage, decryptPayload, b64url, parsePowProgram, evalPowExpr, HOST },
 };

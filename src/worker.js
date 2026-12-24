@@ -40,7 +40,7 @@
  */
 
 // Shared with the Express server: TryEmbed player + anixx.cloud stream edges.
-import { tryembedStreams, tryembedChallenge, tryembedFinish } from '../tryembed.js';
+import { tryembedStreams, tryembedChallenge, tryembedFinish, originFor } from '../tryembed.js';
 
 const MIRRORS = [
   'https://www.miruro.tv',
@@ -58,7 +58,8 @@ const UA =
 // is the mirror the stream came from; the rest cover common CDNs that host
 // segments for these providers. An empty string means "no referer at all".
 const HLS_REFERERS = [
-  'https://tryembed.us.cc',
+  'https://tryembed.us.cc', // anixx edges
+  'https://tryembed.site',
   'https://www.miruro.tv',
   'https://rapid-cloud.co',
   'https://megaplay.buzz',
@@ -484,6 +485,8 @@ async function fetchKeepingHeaders(target, headers, maxHops = 5) {
     const location = res.headers.get('location');
     if (res.status >= 300 && res.status < 400 && location) {
       current = new URL(location, current);
+      const origin = originFor(current);
+      if (origin) headers = { ...headers, Referer: `${origin}/`, Origin: origin };
       continue;
     }
     return res;
@@ -673,9 +676,7 @@ async function proxyHls(urlStr, env, selfUrl) {
 
   const refererBase = env.HLS_REFERER
     ? env.HLS_REFERER.replace(/\/+$/, '')
-    : /anixx\.cloud|tryembed\.us\.cc/.test(urlStr)
-      ? 'https://tryembed.us.cc'
-      : MIRRORS[0];
+    : originFor(target) || MIRRORS[0];
 
   const res = await fetchKeepingHeaders(target, {
     'User-Agent': UA,

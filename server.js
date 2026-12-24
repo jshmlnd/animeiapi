@@ -15,7 +15,7 @@ const express = require('express');
 const cors = require('cors');
 const NodeCache = require('node-cache');
 const config = require('./api.config');
-const { scrape, anilist, mirrorPipe, pipe, pipeFirstWorking, proxyHls, b64DecodeUrl, tryembedStreams } = require('./scraper');
+const { scrape, anilist, mirrorPipe, pipe, pipeFirstWorking, proxyHls, b64DecodeUrl, tryembedStreams, originFor } = require('./scraper');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -242,10 +242,9 @@ app.delete('/cache', (_req, res) => {
 app.get('/hls/:encoded', async (req, res) => {
   try {
     const targetUrl = b64DecodeUrl(req.params.encoded);
-    // The anixx.cloud stream edges only serve with the tryembed referer.
     const refererBase =
       process.env.HLS_REFERER ||
-      (/anixx\.cloud|tryembed\.us\.cc/.test(targetUrl) ? 'https://tryembed.us.cc' : sourceUrls()[0] || 'https://www.miruro.tv');
+      (URL.canParse(targetUrl) && originFor(targetUrl)) || sourceUrls()[0] || 'https://www.miruro.tv';
     const selfUrl = process.env.HLS_ORIGIN || `${req.protocol}://${req.get('host')}`;
     const { body, contentType } = await proxyHls(targetUrl, { refererBase, selfUrl });
     res.set('Content-Type', contentType);

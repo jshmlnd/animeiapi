@@ -112,7 +112,7 @@ npx wrangler secret put PROXY_TOKEN_SECRET   # random string; same value stays s
 > source-agnostic and works with **any** m3u8 URL, verified end-to-end.
 >
 > **Working alternative:** `GET /tryembed/:anilistId/:episode/:audio?` resolves
-> streams through [TryEmbed](https://tryembed.us.cc) (proof-of-work bootstrap +
+> streams through [TryEmbed](https://tryembed.site) (proof-of-work bootstrap +
 > nonce), whose playlists are served by the `chilli`/`momo.anixx.cloud` stream
 > edges. The response includes a ready-to-play `proxyUrl` per quality, routed
 > through `/hls/…` with the referer the edges require.

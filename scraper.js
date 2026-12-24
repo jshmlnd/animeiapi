@@ -20,7 +20,7 @@
  */
 const axios = require('axios');
 const zlib = require('zlib');
-const { tryembedStreams } = require('./tryembed');
+const { tryembedStreams, originFor } = require('./tryembed');
 
 // ── HTTP client ───────────────────────────────────────────────────────
 const http = axios.create({
@@ -245,6 +245,11 @@ async function proxyHls(urlStr, { refererBase, selfUrl } = {}) {
       Referer: `${referer}/`,
       Origin: referer,
     },
+    // tryembed /s/ tokens redirect to edges that need a different origin
+    beforeRedirect: (opts) => {
+      const origin = originFor(opts.href);
+      if (origin) Object.assign(opts.headers, { Referer: `${origin}/`, Origin: origin });
+    },
     responseType: 'arraybuffer',
   });
 
@@ -280,4 +285,5 @@ module.exports = {
   b64DecodeUrl,
   scrape,
   tryembedStreams,
+  originFor,
 };

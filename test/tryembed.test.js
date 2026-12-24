@@ -55,12 +55,19 @@ test('POW_PRE interpreter (Workers path, no codegen) matches real JS on observed
 test('tryembedFinish rejects tampered state before any fetch', async () => {
   const { tryembedFinish } = require('../tryembed');
   const enc = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
-  const ok = { id: 1, ep: '1', cat: 'sub', ticket: 't', cookie: '', host: 'https://tryembed.us.cc' };
+  const ok = { id: 1, ep: '1', cat: 'sub', ticket: 't', cookie: '', host: 'https://tryembed.site' };
   await assert.rejects(tryembedFinish('%%%', 1), { status: 400 });
   await assert.rejects(tryembedFinish(enc({ ...ok, host: 'https://evil.com' }), 1), /invalid state host/);
-  await assert.rejects(tryembedFinish(enc({ ...ok, host: 'http://tryembed.us.cc' }), 1), /invalid state host/);
+  await assert.rejects(tryembedFinish(enc({ ...ok, host: 'http://tryembed.site' }), 1), /invalid state host/);
   await assert.rejects(tryembedFinish(enc(ok), 'abc'), /invalid state or pow/);
   await assert.rejects(tryembedFinish(enc({ ...ok, id: 'x' }), 1), /numeric anime id/);
+});
+
+test('originFor: edges get the old origin, the site gets its own', () => {
+  const { originFor } = require('../tryembed');
+  assert.equal(originFor('https://chilli.anixx.cloud/stream/a.m3u8'), 'https://tryembed.us.cc');
+  assert.equal(originFor('https://tryembed.site/s/t.m3u8'), 'https://tryembed.site');
+  assert.equal(originFor('https://evil.com/?u=anixx.cloud'), null);
 });
 
 test('normalizeProviders drops Fizzy for dub (it serves the sub audio)', () => {
